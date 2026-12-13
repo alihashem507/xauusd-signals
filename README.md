@@ -160,6 +160,13 @@ AUC by fold 0.58-0.66, Brier 0.22 against a 0.36 base rate. Control run with the
 training labels shuffled, same pipeline: -0.113R over 93 trades, which is what the
 method produces when there is nothing to learn.
 
+Shadow mode is wired and running quietly. A daily job (`.github/workflows/shadow.yml`,
+06:20 UTC) scores the last ten days of candidates with the saved model and writes
+`shadow/picks-YYYY-MM-DD.jsonl`, one line per candidate with both verdicts,
+`model_would_take` and `score_would_take`, and `sent: false`. It sends nothing and
+the alerts stay on the score gate. After a few weeks that file is the comparison:
+same bars, two opinions, no money.
+
 What to be sceptical about, plainly: 398 trades over four years is about eight a
 month, the last two folds kept only 23 and 13 trades, it is one instrument on one
 free feed with no per-bar spread, and a model that selects 5% of setups is the
