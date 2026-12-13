@@ -1,0 +1,94 @@
+# Manual research run, built for a phone: tap Run workflow, read the report on
+# the run page, download the full report as an artifact if you want it.
+name: XAUUSD backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Data source (auto tries Yahoo, then Twelve Data, then data/xauusd_m5.csv)"
+        type: choice
+        options: [auto, yahoo, twelvedata, csv, synthetic]
+        default: auto
+      range:
+        description: "Yahoo lookback (5m bars max out at 60d)"
+        type: choice
+        options: [30d, 60d]
+        default: 60d
+      rules:
+        description: "shared = the rules that send your alerts (no tuning)"
+        type: choice
+        options: [shared, native]
+        default: shared
+      m1:
+        description: "M1 bars for strategy 3 (auto fetches 7 days from Yahoo)"
+        type: choice
+        options: [auto, none]
+        default: auto
+      csv_file:
+        description: "Path to your CSV when source=csv"
+        default: "data/xauusd_m5.csv"
+      spread:
+        description: "Spread in dollars (0.25 = 25 cents)"
+        default: "0.25"
+      commission:
+        description: "Commission in dollars per lot round turn"
+        default: "7"
+      balance:
+        description: "Starting balance in dollars"
+        default: "1000"
+      risk_pct:
+        description: "Risk per trade, percent of balance"
+        default: "0.5"
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the research packages
+        run: pip install -r requirements.txt
+
+      - name: Run the backtest
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+        run: |
+          python research/run_backtest.py \
+            --source "${{ inputs.source }}" \
+            --range "${{ inputs.range }}" \
+            --rules "${{ inputs.rules }}" \
+            --m1 "${{ inputs.m1 }}" \
+            --data "${{ inputs.csv_file }}" \
+            --spread "${{ inputs.spread }}" \
+            --commission-per-lot "${{ inputs.commission }}" \
+            --balance "${{ inputs.balance }}" \
+            --risk-pct "${{ inputs.risk_pct }}" \
+            --lot-step 0.01 \
+            --no-tune \
+            --out report_out
+
+      - name: Put the report on the run page
+        if: always()
+        run: |
+          if [ -f report_out/report.md ]; then
+            cat report_out/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No report was written. Scroll up to the error line." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the report and trade lists
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backtest-report
+          path: report_out/
+          if-no-files-found: warn

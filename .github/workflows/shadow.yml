@@ -1,0 +1,45 @@
+# Shadow mode: scores recent candidates with the model and logs them. Sends
+# nothing, and never touches the alert path.
+name: Model shadow log
+
+on:
+  schedule:
+    - cron: "20 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install tools
+        run: |
+          pip install -r requirements.txt
+          npm install -g dukascopy-node
+      - name: Fetch the last ten days of gold M5
+        run: |
+          START=$(date -u -d "-10 days" +%Y-%m-%d)
+          END=$(date -u +%Y-%m-%d)
+          dukascopy-node -i xauusd -from "$START" -to "$END" -t m5 -f csv -dir data
+      - name: Score and log
+        run: python research/ml/shadow.py --csv 'data/*.csv'
+      - name: Save the log
+        run: |
+          git config user.name "xauusd-signals"
+          git config user.email "actions@users.noreply.github.com"
+          git add shadow
+          git diff --cached --quiet || git commit -m "shadow picks $(date -u +%F) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push && break
+            sleep 5
+          done

@@ -1,0 +1,63 @@
+# Runs the scanner every 5 minutes on GitHub's free tier and commits the state
+# file back so the next run remembers today's signals, losses and cooldowns.
+name: XAUUSD signals
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the signal to the log instead of sending it"
+        type: boolean
+        default: false
+      test_message:
+        description: "Send one test message and stop"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xauusd-signals
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the scanner
+        id: scan
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+        run: |
+          if [ "${{ inputs.test_message }}" = "true" ]; then
+            python -m app.run --test-message
+          elif [ "${{ inputs.dry_run }}" = "true" ]; then
+            python -m app.run --dry-run
+          else
+            python -m app.run
+          fi
+
+      - name: Save state and logs
+        if: steps.scan.outputs.state_changed == '1'
+        run: |
+          git config user.name "xauusd-signals"
+          git config user.email "actions@users.noreply.github.com"
+          git add state logs
+          git diff --cached --quiet || git commit -m "state: $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push && break
+            sleep 5
+          done

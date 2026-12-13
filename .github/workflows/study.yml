@@ -1,0 +1,55 @@
+# Manual research run for the filter and score studies. Writes both reports to
+# the run page, so a phone can read them without downloading anything.
+name: Filter and score study
+
+on:
+  workflow_dispatch:
+    inputs:
+      risk_pct:
+        description: "Risk per trade, percent of balance"
+        default: "0.5"
+      balance:
+        description: "Starting balance in dollars (drives position sizing)"
+        default: "1000"
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Fetch 60 days of gold bars (free source)
+        run: python research/fetch_data.py --out-dir data
+
+      - name: Filter study
+        run: |
+          python research/compare_filters.py \
+            --data data/gc_f_5m_60d.csv --m1 data/gc_f_1m_7d.csv \
+            --balance "${{ inputs.balance }}" --risk-pct "${{ inputs.risk_pct }}" \
+            --out report_filters.md
+          cat report_filters.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Score study
+        run: |
+          python research/score_study.py \
+            --data data/gc_f_5m_60d.csv --m1 data/gc_f_1m_7d.csv \
+            --balance "${{ inputs.balance }}" --risk-pct "${{ inputs.risk_pct }}" \
+            --out report_scores.md
+          cat report_scores.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: study-reports
+          path: |
+            report_filters.md
+            report_scores.md
+          if-no-files-found: warn

@@ -1,0 +1,71 @@
+{
+  "provider": "yahoo",
+  "symbol": "GC=F",
+  "display_symbol": "XAUUSD",
+  "strategies": [
+    "trend_pullback",
+    "asian_sweep",
+    "m5_bias_m1",
+    "session_trend",
+    "pd_sweep_reclaim",
+    "vwap_reversion",
+    "asian_break_retest",
+    "london_reversal",
+    "trend_continuation",
+    "divergence_reversal"
+  ],
+  "strategy_params": {},
+  "risk": {
+    "account_equity": 1000,
+    "risk_per_trade_pct": 0.5,
+    "max_signals_per_day": 3,
+    "max_open_signals": 2,
+    "max_consecutive_losses": 3,
+    "daily_loss_limit_r": 2.0,
+    "cooldown_minutes": 60,
+    "min_rr": 1.2,
+    "ounces_per_lot": 100.0
+  },
+  "delivery": {
+    "channel": "telegram",
+    "dry_run": false,
+    "language": "ar"
+  },
+  "kill_switch": false,
+  "dedupe_tolerance_pct": 0.1,
+  "filters": {
+    "spread_cap": true,
+    "session": false,
+    "vol_band": false,
+    "one_per_day": false,
+    "stop_after_loss": false,
+    "news_block": true,
+    "news_minutes": 30,
+    "news_currencies": [
+      "USD"
+    ],
+    "news_impact": [
+      "High"
+    ],
+    "spread_mult": 1.0,
+    "spread_lookback": 200,
+    "vol_lookback": 200,
+    "vol_low_mult": 0.5,
+    "vol_high_mult": 2.0,
+    "session_windows": [
+      [
+        7.0,
+        11.0
+      ],
+      [
+        12.5,
+        16.0
+      ]
+    ]
+  },
+  "scoring": {
+    "min_score": 50,
+    "vol_median_lookback": 200,
+    "structure_lookback": 24
+  }
+}

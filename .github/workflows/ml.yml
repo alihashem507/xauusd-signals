@@ -1,0 +1,79 @@
+# Manual training run. Fetches years of gold M5 from the free Dukascopy feed,
+# labels the setups with the live rules, trains a gradient-boosted model and
+# validates it walk-forward by time. Nothing is deployed from here.
+name: Setup-quality model
+
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: "Years of history to fetch (3 is the minimum for a real validation)"
+        default: "4"
+      test_months:
+        description: "Length of each out-of-sample block, months"
+        default: "6"
+      initial_months:
+        description: "Minimum training history before the first test block, months"
+        default: "18"
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install tools
+        run: |
+          pip install -r requirements.txt
+          npm install -g dukascopy-node
+
+      - name: Fetch gold M5 history (free Dukascopy feed)
+        run: |
+          START=$(date -u -d "-${{ inputs.years }} years" +%Y-%m-%d)
+          END=$(date -u +%Y-%m-%d)
+          echo "fetching $START to $END"
+          dukascopy-node -i xauusd -from "$START" -to "$END" -t m5 -f csv -dir data
+          ls -la data
+
+      - name: Build the labelled dataset
+        run: python research/ml/build_dataset.py --csv 'data/*.csv' --out data/ml_data.csv
+
+      - name: Train and validate
+        run: |
+          python research/ml/train.py --data data/ml_data.csv \
+            --test-months "${{ inputs.test_months }}" \
+            --initial-months "${{ inputs.initial_months }}" \
+            --out report_ml.md \
+            --save-model models/setup_model.joblib
+          cat report_ml.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the model so shadow mode can use it
+        run: |
+          git config user.name "xauusd-signals"
+          git config user.email "actions@users.noreply.github.com"
+          git add models report_ml.md
+          git diff --cached --quiet || git commit -m "model $(date -u +%F) [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push && break
+            sleep 5
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ml-report
+          path: |
+            report_ml.md
+            data/ml_data.csv
+          if-no-files-found: warn

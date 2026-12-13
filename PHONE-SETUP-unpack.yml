@@ -1,0 +1,28 @@
+# One-time helper for setting the project up from a phone.
+# Copy this file's contents into a NEW file at .github/workflows/unpack.yml in
+# your repo, next to the xauusd-signals.zip you uploaded. It unpacks the zip,
+# commits the project, and then you can delete both the zip and this helper.
+name: unpack
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: ${{ hashFiles('xauusd-signals.zip') != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the project
+        run: |
+          unzip -o xauusd-signals.zip -d .
+          rm -f xauusd-signals.zip
+          git config user.name "xauusd-signals"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "unpack project [skip ci]" || echo "nothing to commit"
+          git push
