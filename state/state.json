@@ -1,0 +1,23 @@
+{
+  "closed_signals": [],
+  "consecutive_losses": 0,
+  "date": "2026-12-13",
+  "day_r": 0.0,
+  "last_bar_time": {
+    "5m": 1797026395
+  },
+  "last_run": "2026-12-13T22:15:19Z",
+  "last_signal_at": {},
+  "news_fetched_at": 1797200119,
+  "news_times": [
+    1797341400,
+    1797341400,
+    1797427800,
+    1797427800
+  ],
+  "open_signals": [],
+  "paused_for_day": false,
+  "paused_reason": "",
+  "runs_today": 1,
+  "signals_today": []
+}
